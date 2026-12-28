@@ -16,7 +16,7 @@ var pause := false
 
 func _ready() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE_DIR))
     _show_intro()
 
 func _show_intro() -> void:
@@ -46,10 +46,11 @@ func _input(event: InputEvent) -> void:
         elif screen == "slots":
             if event.keycode in [KEY_1, KEY_2, KEY_3]: _load_slot(event.keycode - KEY_1 + 1)
         elif screen == "slot_menu":
-            if event.keycode == KEY_ENTER: _start_run()
+            if event.keycode in [KEY_ENTER, KEY_KP_ENTER]: _start_run()
             elif event.keycode == KEY_C: screen = "codex"
             elif event.keycode == KEY_ESCAPE: screen = "slots"
         elif screen == "codex" and event.keycode == KEY_ESCAPE: screen = "slot_menu"
+        elif screen == "clear" and event.keycode in [KEY_ENTER, KEY_KP_ENTER]: _use_door(); screen = "game"
         elif screen == "game":
             if event.keycode == KEY_ESCAPE: pause = not pause
             if event.keycode == KEY_E: _use_door()
@@ -62,10 +63,10 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
     if screen != "game" or pause: return
     var dir := Vector2.ZERO
-    if Input.is_key_pressed(KEY_W): dir.y -= 1
-    if Input.is_key_pressed(KEY_S): dir.y += 1
-    if Input.is_key_pressed(KEY_A): dir.x -= 1
-    if Input.is_key_pressed(KEY_D): dir.x += 1
+    if Input.is_physical_key_pressed(KEY_W): dir.y -= 1
+    if Input.is_physical_key_pressed(KEY_S): dir.y += 1
+    if Input.is_physical_key_pressed(KEY_A): dir.x -= 1
+    if Input.is_physical_key_pressed(KEY_D): dir.x += 1
     if dir.length() > 0: player_pos += dir.normalized() * 210.0 * delta
     player_pos.x = clampf(player_pos.x, 100, 860)
     player_pos.y = clampf(player_pos.y, 100, 440)
@@ -131,32 +132,36 @@ func _draw_room() -> void:
     draw_circle(player_pos+Vector2(0,8),12,Color(0.02,0.03,0.04,0.5))
     draw_rect(Rect2(player_pos.x-9,player_pos.y-15,18,24),Color(0.3,0.72,0.82))
     draw_circle(player_pos+Vector2(0,-18),8,Color(0.65,0.85,0.88))
-    draw_string(ThemeDB.fallback_font,Vector2(24,28),"PROJET ZERO  |  SALLE %02d" % (room_index+1),18,Color.WHITE)
+    _draw_text(Vector2(24,28),"PROJET ZERO  |  SALLE %02d" % (room_index+1),18,Color.WHITE)
     for i in range(5):
         var col := Color(0.9,0.22,0.3) if i < hp else Color(0.25,0.28,0.3)
         _draw_heart(Vector2(28+i*28,510),col)
-    draw_string(ThemeDB.fallback_font,Vector2(200,516),"ZQSD : bouger    Flèches : tirer    E : porte",14,Color(0.75,0.82,0.83))
-    if pause: draw_string(ThemeDB.fallback_font,Vector2(440,270),"PAUSE  —  ÉCHAP",24,Color.WHITE)
+    _draw_text(Vector2(200,516),"ZQSD : bouger    Flèches : tirer    E : porte",14,Color(0.75,0.82,0.83))
+    if pause: _draw_text(Vector2(440,270),"PAUSE  —  ÉCHAP",24,Color.WHITE)
 
 func _draw_heart(p: Vector2, col: Color) -> void:
     draw_circle(p+Vector2(-5,0),6,col); draw_circle(p+Vector2(5,0),6,col)
     draw_colored_polygon(PackedVector2Array([p+Vector2(-11,1),p+Vector2(11,1),p+Vector2(0,13)]),col)
 
 func _draw_menu() -> void:
-    draw_string(ThemeDB.fallback_font,Vector2(90,110),"PROJET ZÉRO",42,Color(0.55,0.85,0.88))
-    if screen == "intro": draw_string(ThemeDB.fallback_font,Vector2(90,180),"UNITÉ 001 — INITIALISATION    [ENTRÉE]",18,Color.WHITE)
+    _draw_text(Vector2(90,110),"PROJET ZÉRO",42,Color(0.55,0.85,0.88))
+    if screen == "intro": _draw_text(Vector2(90,180),"UNITÉ 001 — INITIALISATION    [ENTRÉE]",18,Color.WHITE)
     elif screen == "slots":
-        draw_string(ThemeDB.fallback_font,Vector2(90,165),"CHOISIR UNE SAUVEGARDE",22,Color.WHITE)
-        for n in range(1,4): draw_string(ThemeDB.fallback_font,Vector2(120,220+n*55),"[%d]  SAUVEGARDE %d" % [n,n],20,Color(0.6,0.85,0.85))
+        _draw_text(Vector2(90,165),"CHOISIR UNE SAUVEGARDE",22,Color.WHITE)
+        for n in range(1,4): _draw_text(Vector2(120,220+n*55),"[%d]  SAUVEGARDE %d" % [n,n],20,Color(0.6,0.85,0.85))
     elif screen == "slot_menu":
-        draw_string(ThemeDB.fallback_font,Vector2(90,165),"SAUVEGARDE %d" % slot,22,Color.WHITE)
-        draw_string(ThemeDB.fallback_font,Vector2(120,235),"[ENTRÉE] COMMENCER / REPRENDRE",18,Color.WHITE)
-        draw_string(ThemeDB.fallback_font,Vector2(120,285),"[C] CODEX DES SYNERGIES",18,Color(0.4,0.85,0.9))
-        draw_string(ThemeDB.fallback_font,Vector2(120,335),"[ÉCHAP] RETOUR",16,Color.GRAY)
+        _draw_text(Vector2(90,165),"SAUVEGARDE %d" % slot,22,Color.WHITE)
+        _draw_text(Vector2(120,235),"[ENTRÉE] COMMENCER / REPRENDRE",18,Color.WHITE)
+        _draw_text(Vector2(120,285),"[C] CODEX DES SYNERGIES",18,Color(0.4,0.85,0.9))
+        _draw_text(Vector2(120,335),"[ÉCHAP] RETOUR",16,Color.GRAY)
     elif screen == "codex":
-        draw_string(ThemeDB.fallback_font,Vector2(90,165),"CODEX DES SYNERGIES",24,Color.WHITE)
+        _draw_text(Vector2(90,165),"CODEX DES SYNERGIES",24,Color.WHITE)
         var known: Array = profile.get("unlocked_synergies", [])
         var col := Color(0.3,0.9,0.85) if known.has("memory_chip") else Color(0.35,0.37,0.4)
-        draw_string(ThemeDB.fallback_font,Vector2(120,230),"MEMORY CHIP — +1 dégâts" if known.has("memory_chip") else "???????? — VERROUILLÉ",18,col)
-        draw_string(ThemeDB.fallback_font,Vector2(120,290),"[ÉCHAP] RETOUR",16,Color.GRAY)
-    elif screen == "clear": draw_string(ThemeDB.fallback_font,Vector2(90,200),"SALLE NETTOYÉE  [ENTRÉE POUR CONTINUER]",20,Color.WHITE)
+        _draw_text(Vector2(120,230),"MEMORY CHIP — +1 dégâts" if known.has("memory_chip") else "???????? — VERROUILLÉ",18,col)
+        _draw_text(Vector2(120,290),"[ÉCHAP] RETOUR",16,Color.GRAY)
+    elif screen == "clear": _draw_text(Vector2(90,200),"SALLE NETTOYÉE  [ENTRÉE POUR CONTINUER]",20,Color.WHITE)
+
+
+func _draw_text(pos: Vector2, text: String, font_size: int, color: Color) -> void:
+    draw_string(ThemeDB.fallback_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
