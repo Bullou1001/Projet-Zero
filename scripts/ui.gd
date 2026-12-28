@@ -149,7 +149,11 @@ func _update_mouse_selection(pos: Vector2) -> void:
 func _activate_mouse_option(pos: Vector2) -> void:
 	for i in range(option_rects.size()):
 		if option_rects[i].has_point(pos):
-			if screen == "slots":
+			if screen == "intro":
+				screen = "slots"
+				selected_option = 0
+				queue_redraw()
+			elif screen == "slots":
 				_load_slot(i + 1)
 			elif screen == "slot_menu":
 				_activate_slot_option(i)
@@ -389,7 +393,11 @@ func _draw_walls_and_doors() -> void:
 	var open := _room_is_cleared(current_room)
 	var wall := Color(0.52, 0.67, 0.68)
 	var door_color := Color(0.25, 0.82, 0.68) if open else Color(0.65, 0.27, 0.32)
-	# Top and bottom walls leave a centered doorway only when a neighboring room exists.
+	# Solid room perimeter; only connected sides get a real doorway.
+	draw_line(Vector2(88, 78), Vector2(872, 78), wall, 8.0)
+	draw_line(Vector2(88, 462), Vector2(872, 462), wall, 8.0)
+	draw_line(Vector2(88, 78), Vector2(88, 462), wall, 8.0)
+	draw_line(Vector2(872, 78), Vector2(872, 462), wall, 8.0)
 	for direction in DIRECTIONS:
 		if not _has_room(current_room + direction):
 			continue
@@ -420,7 +428,8 @@ func _draw_menu() -> void:
 	_draw_text(Vector2(90, 110), "PROJET ZÉRO", 42, Color(0.55, 0.85, 0.88))
 	if screen == "intro":
 		_draw_text(Vector2(90, 180), "UNITÉ 001 — INITIALISATION", 18, Color.WHITE)
-		_draw_text(Vector2(90, 235), "Appuie sur ENTRÉE ou ESPACE", 17, Color(0.72, 0.86, 0.88))
+		_draw_menu_option(Rect2(90, 215, 390, 54), "COMMENCER", 0)
+		_draw_text(Vector2(90, 300), "ENTRÉE / ESPACE ou clic souris", 15, Color(0.72, 0.86, 0.88))
 	elif screen == "slots":
 		_draw_text(Vector2(90, 165), "CHOISIR UNE SAUVEGARDE", 22, Color.WHITE)
 		for n in range(3):
