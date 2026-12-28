@@ -392,7 +392,7 @@ func _draw_room() -> void:
 func _draw_walls_and_doors() -> void:
 	var open := _room_is_cleared(current_room)
 	var wall := Color(0.52, 0.67, 0.68)
-	var door_color := Color(0.25, 0.82, 0.68) if open else Color(0.65, 0.27, 0.32)
+	var door_color := Color(0.12, 0.20, 0.22) if open else Color(0.65, 0.27, 0.32)
 	# Solid room perimeter; only connected sides get a real doorway.
 	draw_line(Vector2(88, 78), Vector2(872, 78), wall, 8.0)
 	draw_line(Vector2(88, 462), Vector2(872, 462), wall, 8.0)
