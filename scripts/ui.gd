@@ -5,15 +5,14 @@ const ROOM_SIZE := Vector2(960.0, 540.0)
 const PLAYER_SPEED := 220.0
 const ENEMY_SPEED := 58.0
 const SHOT_SPEED := 460.0
-const ROOM_LAYOUT: Array[Vector2i] = [
-	Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0),
-	Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 2),
-	Vector2i(0, 2), Vector2i(0, 1)
-]
+const ROOM_COUNT := 9
 const DIRECTIONS: Array[Vector2i] = [
 	Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT
 ]
 
+var rooms: Array[Vector2i] = []
+var boss_room := Vector2i.ZERO
+var enemy_shots: Array[Dictionary] = []
 var screen := "intro"
 var slot := 0
 var profile: Dictionary = {}
@@ -42,7 +41,7 @@ func _room_key(room: Vector2i) -> String:
 	return "%d,%d" % [room.x, room.y]
 
 func _has_room(room: Vector2i) -> bool:
-	return ROOM_LAYOUT.has(room)
+	return rooms.has(room)
 
 func _load_slot(n: int) -> void:
 	slot = n
@@ -73,7 +72,7 @@ func _save() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		var key := event.keycode
+		var key: Key = event.keycode
 		if screen == "intro":
 			if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 				screen = "slots"
@@ -103,11 +102,9 @@ func _input(event: InputEvent) -> void:
 		elif screen == "game":
 			if key == KEY_ESCAPE:
 				pause = not pause
-			elif not pause:
-				if key == KEY_UP: _shoot(Vector2.UP)
-				elif key == KEY_DOWN: _shoot(Vector2.DOWN)
-				elif key == KEY_LEFT: _shoot(Vector2.LEFT)
-				elif key == KEY_RIGHT: _shoot(Vector2.RIGHT)
+			elif pause and key in [KEY_ENTER, KEY_KP_ENTER]:
+				screen = "slot_menu"
+				selected_option = 0
 		elif screen == "dead":
 			if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 				_start_run()
@@ -157,6 +154,9 @@ func _activate_mouse_option(pos: Vector2) -> void:
 				_load_slot(i + 1)
 			elif screen == "slot_menu":
 				_activate_slot_option(i)
+			elif screen == "codex":
+				screen = "slot_menu"
+				queue_redraw()
 			return
 
 func _start_run() -> void:
@@ -169,29 +169,48 @@ func _start_run() -> void:
 	hit_cooldown = 0.0
 	fire_cooldown = 0.0
 	player_pos = Vector2(480, 270)
-	current_room = Vector2.ZERO
+	current_room = Vector2i.ZERO
+	_generate_map()
 	room_states.clear()
 	enemies.clear()
 	shots.clear()
-	for room in ROOM_LAYOUT:
-		room_states[_room_key(room)] = {"visited": false, "cleared": false}
+	for room in rooms:
+		room_states[_room_key(room)] = {"visited": false, "cleared": room == Vector2i.ZERO}
 	profile["runs"] = int(profile.get("runs", 0)) + 1
 	_enter_room(current_room, Vector2i.ZERO)
 	_save()
 	queue_redraw()
 
+func _generate_map() -> void:
+	rooms = [Vector2i.ZERO]
+	while rooms.size() < ROOM_COUNT:
+		var next: Vector2i = rooms.pick_random() + DIRECTIONS.pick_random()
+		var neighbours := 0
+		for d in DIRECTIONS:
+			if rooms.has(next + d):
+				neighbours += 1
+		# Un seul voisin : la carte fait des branches et des culs-de-sac.
+		if not rooms.has(next) and neighbours == 1:
+			rooms.append(next)
+	boss_room = rooms[1]
+	for room in rooms:
+		if _distance(room) > _distance(boss_room):
+			boss_room = room
+
+func _distance(room: Vector2i) -> int:
+	return absi(room.x) + absi(room.y)
+
 func _enter_room(room: Vector2i, entry_direction: Vector2i) -> void:
 	current_room = room
 	shots.clear()
+	enemy_shots.clear()
+	hit_cooldown = 0.8
 	var state: Dictionary = room_states.get(_room_key(room), {"visited": false, "cleared": false})
-	if not bool(state.get("visited", false)):
-		state["visited"] = true
-		room_states[_room_key(room)] = state
+	state["visited"] = true
+	room_states[_room_key(room)] = state
+	enemies.clear()
+	if not bool(state.get("cleared", false)):
 		_spawn_room_enemies(room)
-	else:
-		enemies.clear()
-		if not bool(state.get("cleared", false)):
-			_spawn_room_enemies(room)
 	if entry_direction == Vector2i.LEFT:
 		player_pos = Vector2(830, 270)
 	elif entry_direction == Vector2i.RIGHT:
@@ -206,20 +225,23 @@ func _enter_room(room: Vector2i, entry_direction: Vector2i) -> void:
 
 func _spawn_room_enemies(room: Vector2i) -> void:
 	enemies.clear()
+	if room == boss_room:
+		enemies.append({"pos": Vector2(480, 270), "hp": 25, "boss": true, "cd": 2.0})
+		return
 	var count := 2 + posmod(room.x + room.y * 2, 3)
 	var spots := [
 		Vector2(270, 180), Vector2(690, 180), Vector2(270, 360),
 		Vector2(690, 360), Vector2(480, 160)
 	]
 	for i in range(count):
-		var p: Vector2 = spots[(i + room.x * 2 + room.y) % spots.size()]
-		enemies.append({"pos": p, "hp": 2 + int((room.x + room.y) / 2.0)})
+		var p: Vector2 = spots[posmod(i + room.x * 2 + room.y, spots.size())]
+		enemies.append({"pos": p, "hp": 2 + int(_distance(room) / 2.0)})
 
 func _shoot(direction: Vector2) -> void:
 	if fire_cooldown > 0.0:
 		return
 	shots.append({"pos": player_pos + direction * 24.0, "vel": direction * SHOT_SPEED})
-	fire_cooldown = 0.16
+	fire_cooldown = 0.3
 
 func _process(delta: float) -> void:
 	if screen != "game" or pause or run_finished:
@@ -236,8 +258,18 @@ func _process(delta: float) -> void:
 	if movement.length_squared() > 0.0:
 		_move_player(movement.normalized() * PLAYER_SPEED * delta)
 
+	# Tir continu tant qu'une flèche est maintenue.
+	if Input.is_key_pressed(KEY_UP): _shoot(Vector2.UP)
+	elif Input.is_key_pressed(KEY_DOWN): _shoot(Vector2.DOWN)
+	elif Input.is_key_pressed(KEY_LEFT): _shoot(Vector2.LEFT)
+	elif Input.is_key_pressed(KEY_RIGHT): _shoot(Vector2.RIGHT)
+
 	_update_shots(delta)
 	_update_enemies(delta)
+	_update_enemy_shots(delta)
+	if screen != "game":
+		queue_redraw()
+		return
 	_check_pickups()
 	if enemies.is_empty():
 		_clear_current_room()
@@ -280,7 +312,7 @@ func _update_shots(delta: float) -> void:
 			continue
 		for j in range(enemies.size() - 1, -1, -1):
 			var enemy: Dictionary = enemies[j]
-			if shot["pos"].distance_to(enemy["pos"]) <= 23.0:
+			if shot["pos"].distance_to(enemy["pos"]) <= (40.0 if enemy.has("boss") else 23.0):
 				enemy["hp"] = int(enemy["hp"]) - damage
 				if int(enemy["hp"]) <= 0:
 					enemies.remove_at(j)
@@ -292,18 +324,41 @@ func _update_shots(delta: float) -> void:
 func _update_enemies(delta: float) -> void:
 	for i in range(enemies.size()):
 		var enemy: Dictionary = enemies[i]
-		var enemy_pos: Vector2 = enemy["pos"]
-		var offset := player_pos - enemy_pos
-		if offset.length() > 1.0:
-			enemy_pos += offset.normalized() * ENEMY_SPEED * delta
-		enemy["pos"] = enemy_pos
-		enemies[i] = enemy
-		if enemy_pos.distance_to(player_pos) < 25.0 and hit_cooldown <= 0.0:
-			hp -= 1
-			hit_cooldown = 0.9
-			if hp <= 0:
-				_die()
-				return
+		var pos: Vector2 = enemy["pos"]
+		var speed := ENEMY_SPEED * (0.6 if enemy.has("boss") else 1.0)
+		pos += pos.direction_to(player_pos) * speed * delta
+		# Les ennemis se repoussent pour ne pas se superposer.
+		for other in enemies:
+			var gap: float = pos.distance_to(other["pos"])
+			if gap > 0.0 and gap < 32.0:
+				pos += (other["pos"] as Vector2).direction_to(pos) * (32.0 - gap) * 0.5
+		enemy["pos"] = pos.clamp(Vector2(104, 94), Vector2(856, 446))
+		if enemy.has("boss"):
+			enemy["cd"] -= delta
+			if enemy["cd"] <= 0.0:
+				enemy["cd"] = 2.0
+				for k in range(8):
+					enemy_shots.append({"pos": enemy["pos"], "vel": Vector2.RIGHT.rotated(k * TAU / 8.0) * 170.0})
+		if pos.distance_to(player_pos) < (45.0 if enemy.has("boss") else 25.0):
+			_hurt()
+
+func _update_enemy_shots(delta: float) -> void:
+	for i in range(enemy_shots.size() - 1, -1, -1):
+		var shot: Dictionary = enemy_shots[i]
+		shot["pos"] += shot["vel"] * delta
+		if shot["pos"].distance_to(player_pos) < 16.0:
+			_hurt()
+			enemy_shots.remove_at(i)
+		elif not Rect2(88, 78, 784, 384).has_point(shot["pos"]):
+			enemy_shots.remove_at(i)
+
+func _hurt() -> void:
+	if hit_cooldown > 0.0 or hp <= 0:
+		return
+	hp -= 1
+	hit_cooldown = 0.9
+	if hp <= 0:
+		_die()
 
 func _check_pickups() -> void:
 	if not chip_taken and player_pos.distance_to(Vector2(480, 175)) < 28.0:
@@ -324,12 +379,7 @@ func _clear_current_room() -> void:
 	room_states[key] = state
 	profile["rooms_cleared"] = int(profile.get("rooms_cleared", 0)) + 1
 	_save()
-	var all_rooms_cleared := true
-	for room in ROOM_LAYOUT:
-		if not _room_is_cleared(room):
-			all_rooms_cleared = false
-			break
-	if all_rooms_cleared:
+	if current_room == boss_room:
 		run_finished = true
 		screen = "floor_clear"
 		profile["floors_cleared"] = int(profile.get("floors_cleared", 0)) + 1
@@ -350,7 +400,7 @@ func _draw() -> void:
 		elif screen == "floor_clear":
 			_draw_overlay("SECTEUR TERMINÉ", "Entrée / Espace : retour au menu")
 		elif pause:
-			_draw_overlay("PAUSE", "Échap : reprendre")
+			_draw_overlay("PAUSE", "Échap : reprendre     Entrée : menu")
 	else:
 		_draw_menu()
 
@@ -373,8 +423,14 @@ func _draw_room() -> void:
 
 	for enemy in enemies:
 		var p: Vector2 = enemy["pos"]
-		draw_circle(p, 16, Color(0.73, 0.25, 0.34))
+		var big: bool = enemy.has("boss")
+		var body := Color(0.73, 0.25, 0.34)
+		if big and enemy["cd"] < 0.5:
+			body = Color(1.0, 0.6, 0.2) # annonce l'attaque du boss
+		draw_circle(p, 34 if big else 16, body)
 		draw_circle(p + Vector2(-4, -4), 4, Color(1.0, 0.72, 0.68))
+	for shot in enemy_shots:
+		draw_circle(shot["pos"], 7, Color(1.0, 0.35, 0.7))
 	for shot in shots:
 		draw_circle(shot["pos"], 5, Color(1.0, 0.84, 0.42))
 
@@ -382,7 +438,7 @@ func _draw_room() -> void:
 	draw_rect(Rect2(player_pos.x - 9, player_pos.y - 15, 18, 24), Color(0.28, 0.70, 0.82))
 	draw_circle(player_pos + Vector2(0, -18), 8, Color(0.65, 0.88, 0.91))
 
-	_draw_text(Vector2(24, 28), "PROJET ZÉRO  |  SALLE %02d" % (ROOM_LAYOUT.find(current_room) + 1), 18, Color.WHITE)
+	_draw_text(Vector2(24, 28), "PROJET ZÉRO  |  SALLE %02d" % (rooms.find(current_room) + 1) + ("  —  BOSS" if current_room == boss_room else ""), 18, Color.WHITE)
 	for i in range(5):
 		var heart_color := Color(0.9, 0.22, 0.3) if i < hp else Color(0.25, 0.28, 0.3)
 		_draw_heart(Vector2(28 + i * 28, 510), heart_color)
@@ -445,6 +501,7 @@ func _draw_menu() -> void:
 		var color := Color(0.3, 0.9, 0.85) if known.has("memory_chip") else Color(0.4, 0.42, 0.45)
 		_draw_text(Vector2(120, 230), "MEMORY CHIP — +1 dégât" if known.has("memory_chip") else "???????? — VERROUILLÉ", 18, color)
 		_draw_text(Vector2(120, 300), "ÉCHAP : RETOUR", 16, Color.GRAY)
+		_draw_menu_option(Rect2(110, 335, 300, 52), "RETOUR", 0)
 
 func _draw_menu_option(rect: Rect2, label: String, index: int) -> void:
 	option_rects.append(rect)
