@@ -320,7 +320,12 @@ func _clear_current_room() -> void:
 	room_states[key] = state
 	profile["rooms_cleared"] = int(profile.get("rooms_cleared", 0)) + 1
 	_save()
-	if current_room == ROOM_LAYOUT[ROOM_LAYOUT.size() - 1]:
+	var all_rooms_cleared := true
+	for room in ROOM_LAYOUT:
+		if not _room_is_cleared(room):
+			all_rooms_cleared = false
+			break
+	if all_rooms_cleared:
 		run_finished = true
 		screen = "floor_clear"
 		profile["floors_cleared"] = int(profile.get("floors_cleared", 0)) + 1
