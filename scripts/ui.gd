@@ -3,7 +3,10 @@ extends Control
 const SAVE_DIR := "user://saves/"
 const ROOM_SIZE := Vector2(960.0, 540.0)
 const PLAYER_SPEED := 220.0
-const ENEMY_SPEED := 58.0
+const ENEMY_SPEED := 38.0
+const FAST_ENEMY_SPEED := 58.0
+const SHOOTER_ENEMY_SPEED := 34.0
+const ENEMY_SEPARATION_DISTANCE := 38.0
 const SHOT_SPEED := 460.0
 const ROOM_COUNT := 9
 const DIRECTIONS: Array[Vector2i] = [
@@ -325,41 +328,85 @@ func _update_shots(delta: float) -> void:
 				break
  
 func _update_enemies(delta: float) -> void:
+	# On mémorise les positions du début de frame : chaque ennemi calcule
+	# son mouvement à partir du même état, sans pousser les autres en chaîne.
+	var original_positions: Array[Vector2] = []
+	for enemy in enemies:
+		original_positions.append(enemy["pos"])
+
 	for i in range(enemies.size()):
 		var enemy: Dictionary = enemies[i]
-		var pos: Vector2 = enemy["pos"]
-		var speed := ENEMY_SPEED * (0.6 if enemy.has("boss") else 1.0)
-		var kind: int = enemy.get("kind", 0)
-		var heading := pos.direction_to(player_pos)
-		if kind == 2:
-			speed *= 1.9
+		var pos: Vector2 = original_positions[i]
+		var is_boss: bool = enemy.has("boss")
+		var kind: int = int(enemy.get("kind", 0))
+		var distance_to_player := pos.distance_to(player_pos)
+		var heading := Vector2.ZERO
+		var speed := ENEMY_SPEED
+
+		if is_boss:
+			# Le boss avance lentement pour laisser le temps d'esquiver.
+			heading = pos.direction_to(player_pos)
+			speed = 30.0
 		elif kind == 1:
-			# Le tireur garde ses distances et vise le joueur.
-			if pos.distance_to(player_pos) < 200.0:
-				heading = -heading
-			elif pos.distance_to(player_pos) < 280.0:
-				heading = Vector2.ZERO
-			enemy["cd"] -= delta
+			# Le tireur garde une distance stable et tire moins souvent.
+			speed = SHOOTER_ENEMY_SPEED
+			if distance_to_player > 270.0:
+				heading = pos.direction_to(player_pos)
+			elif distance_to_player < 190.0:
+				heading = player_pos.direction_to(pos)
+			enemy["cd"] = float(enemy.get("cd", 1.5)) - delta
+			if enemy["cd"] <= 0.0 and distance_to_player < 430.0:
+				enemy["cd"] = 2.8
+				enemy_shots.append({
+					"pos": pos,
+					"vel": pos.direction_to(player_pos) * 145.0
+				})
+		elif kind == 2:
+			# Le rapide est plus vif, mais reste nettement moins rapide que le joueur.
+			speed = FAST_ENEMY_SPEED
+			heading = pos.direction_to(player_pos)
+		else:
+			# Le poursuiveur avance directement vers le joueur.
+			heading = pos.direction_to(player_pos)
+
+		# Écartement doux : évite les piles d'ennemis sans les faire rebondir.
+		var separation := Vector2.ZERO
+		for j in range(original_positions.size()):
+			if i == j:
+				continue
+			var offset: Vector2 = pos - original_positions[j]
+			var gap := offset.length()
+			if gap > 0.001 and gap < ENEMY_SEPARATION_DISTANCE:
+				separation += offset.normalized() * ((ENEMY_SEPARATION_DISTANCE - gap) / ENEMY_SEPARATION_DISTANCE)
+
+		if separation.length_squared() > 0.001:
+			if heading.length_squared() > 0.001:
+				heading = (heading + separation * 0.65).normalized()
+			else:
+				heading = separation.normalized()
+
+		# Limite le déplacement par frame pour éviter les sauts à faible FPS.
+		var movement := heading * speed * delta
+		var max_step := speed * minf(delta, 0.05)
+		if movement.length() > max_step:
+			movement = movement.normalized() * max_step
+		pos = (pos + movement).clamp(Vector2(112, 100), Vector2(848, 440))
+		enemy["pos"] = pos
+
+		if is_boss:
+			enemy["cd"] = float(enemy.get("cd", 2.0)) - delta
 			if enemy["cd"] <= 0.0:
-				enemy["cd"] = 2.2
-				enemy_shots.append({"pos": pos, "vel": pos.direction_to(player_pos) * 190.0})
-		pos += heading * speed * delta
-		# Les ennemis se repoussent pour ne pas se superposer.
-		for other in enemies:
-			var other_pos: Vector2 = other["pos"]
-			var gap: float = pos.distance_to(other_pos)
-			if gap > 0.0 and gap < 32.0:
-				pos += other_pos.direction_to(pos) * (32.0 - gap) * 0.5
-		enemy["pos"] = pos.clamp(Vector2(104, 94), Vector2(856, 446))
-		if enemy.has("boss"):
-			enemy["cd"] -= delta
-			if enemy["cd"] <= 0.0:
-				enemy["cd"] = 2.0
+				enemy["cd"] = 2.8
 				for k in range(8):
-					enemy_shots.append({"pos": enemy["pos"], "vel": Vector2.RIGHT.rotated(k * TAU / 8.0) * 170.0})
-		if pos.distance_to(player_pos) < (45.0 if enemy.has("boss") else 25.0):
+					enemy_shots.append({
+						"pos": pos,
+						"vel": Vector2.RIGHT.rotated(k * TAU / 8.0) * 125.0
+					})
+
+		enemies[i] = enemy
+		if pos.distance_to(player_pos) < (43.0 if is_boss else 23.0):
 			_hurt()
- 
+
 func _update_enemy_shots(delta: float) -> void:
 	for i in range(enemy_shots.size() - 1, -1, -1):
 		var shot: Dictionary = enemy_shots[i]
