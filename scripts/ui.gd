@@ -346,9 +346,10 @@ func _update_enemies(delta: float) -> void:
 		pos += heading * speed * delta
 		# Les ennemis se repoussent pour ne pas se superposer.
 		for other in enemies:
-			var gap: float = pos.distance_to(other["pos"])
+			var other_pos: Vector2 = other["pos"]
+			var gap: float = pos.distance_to(other_pos)
 			if gap > 0.0 and gap < 32.0:
-				pos += (other["pos"] as Vector2).direction_to(pos) * (32.0 - gap) * 0.5
+				pos += other_pos.direction_to(pos) * (32.0 - gap) * 0.5
 		enemy["pos"] = pos.clamp(Vector2(104, 94), Vector2(856, 446))
 		if enemy.has("boss"):
 			enemy["cd"] -= delta
