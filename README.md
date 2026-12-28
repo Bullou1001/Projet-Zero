@@ -1,23 +1,44 @@
 # PROJET ZÉRO — Godot 4
 
-Projet de roguelike 2D top-down en GDScript.
+Roguelike d'action 2D vu du dessus, dans un laboratoire de recherche de science-fiction. Le dépôt contient le prototype technique et les documents de conception.
 
-## Importer
+## Documents du projet
+
+- **[DOCUMENT DE CONCEPTION — vision complète, étages, salles, ennemis, boss, synergies, personnages, modes et feuille de route](DOCUMENT_DE_CONCEPTION.md)**
+
+Ce document distingue les décisions déjà prises des pistes encore à définir. Il décrit la vision à long terme ; tout ce qui y figure n'est pas encore implémenté dans le prototype.
+
+## Importer le projet
+
 1. Installer Godot 4.x stable.
 2. Cloner ce dépôt avec GitHub Desktop.
-3. Dans Godot : Importer > sélectionner `project.godot`.
-4. Lancer avec F6/F5.
+3. Dans Godot : **Importer** puis sélectionner `project.godot`.
+4. Lancer le projet avec **F6/F5**.
 
-## Commandes AZERTY
-- Déplacement : ZQSD (positions physiques des touches)
-- Tir : flèches directionnelles
-- Échap : pause
-- E : utiliser une porte
+## Commandes prévues
 
-## État
-Base initiale : menus, trois profils de sauvegarde, exploration de salles, HUD et première synergie de démonstration. La progression persistante est stockée localement dans `user://saves/`.
+- Déplacement : **ZQSD** (touches physiques, clavier AZERTY).
+- Tir : **flèches directionnelles**.
+- Pause : **Échap**.
+- Menus : flèches haut/bas, **Entrée ou Espace** pour valider ; clic souris pour sélectionner.
 
-Les sauvegardes locales ne doivent jamais être ajoutées à Git.
+## Vision de progression
 
-## Limites
-Les graphismes actuels sont des dessins procéduraux de prototype. Les sprites finaux, sons, boss, grande collection de synergies et contenu complet restent à produire. Aucun test d'exécution Godot n'est revendiqué tant que le moteur n'a pas été lancé.
+- Six étages de base, puis deux étages prolongés débloqués après le grand boss du sixième.
+- Un boss avancé au huitième étage ; après plusieurs victoires contre lui, deux familles de boss alternatifs et de nouvelles branches deviennent accessibles.
+- Le véritable boss final est une étape narrative ultérieure, distincte des boss des étages 6 et 8.
+- Le jeu doit proposer beaucoup de contenu à débloquer après la conclusion de l'histoire.
+
+Les détails et les éléments encore à définir sont dans le document de conception.
+
+## État réel du prototype
+
+Le projet est encore au stade préliminaire : menus, sauvegardes locales, déplacements, tirs, ennemis simples, une synergie de démonstration et une première ébauche de salles connectées.
+
+Les salles actuelles servent à tester la navigation. Elles ne représentent pas encore les huit étages complets. Les boss, les étages finalisés, la bibliothèque de salles, la collection étendue de synergies, les personnages complets, les sons et les graphismes finaux restent à développer.
+
+Aucun test d'exécution Godot n'est revendiqué tant que le jeu n'a pas été lancé et vérifié dans le moteur.
+
+## Sauvegardes
+
+Les sauvegardes locales sont écrites dans `user://saves/`. Elles ne doivent pas être ajoutées à Git.
